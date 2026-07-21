@@ -82,7 +82,7 @@ cd blog
 ./scripts/dev.sh
 ```
 
-浏览器打开 http://localhost:1313/ 即可预览。
+浏览器打开 http://localhost:1313/blog/ 即可预览（注意末尾的 `/blog/`，因为站点部署在 GitHub Pages 子路径下）。
 
 如需局域网访问（手机/其他设备）：
 
@@ -346,7 +346,7 @@ deploy-pages → GitHub Pages
 
 2. 本地预览
    ./scripts/dev.sh
-   浏览器打开 http://localhost:1313/blog/my-topic/
+   浏览器打开 http://localhost:1313/blog/blog/my-topic/
 
 3. 确认无误后发布
    删除 front matter 中的 draft: true
@@ -403,6 +403,24 @@ baseURL: https://outsider-persl.github.io/blog/
 ```
 
 本地开发时 Hugo 会自动处理，但生产构建依赖此配置。
+
+### 本地或线上文章链接 404
+
+本项目仓库名为 `blog`，文章目录也是 `content/blog/`，因此文章实际 URL 为：
+
+```
+https://outsider-persl.github.io/blog/blog/<slug>/
+```
+
+本地对应：
+
+```
+http://localhost:1313/blog/blog/<slug>/
+```
+
+首页卡片等站内链接请使用**相对路径**（如 `blog/rust-macro/`），不要用 `/blog/rust-macro/`（会少一层路径导致 404）。
+
+本地开发请访问 `http://localhost:1313/blog/`，直接打开 `http://localhost:1313/` 会 404。
 
 ### `hugo mod tidy` 下载失败
 
