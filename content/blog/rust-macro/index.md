@@ -1,6 +1,6 @@
 ---
 title: "Rust 宏：原理、框架场景与编写实践"
-description: 声明宏与过程宏的原理、serde/tokio 等框架场景，以及 macro_rules 编写实践
+description: 官方定义、Token 展开模型、与 C/C++ 对比，声明宏/过程宏规则与实战，以及何时别用宏
 slug: rust-macro
 date: 2026-07-21
 categories:
@@ -13,149 +13,166 @@ tags:
   - Macro
 ---
 
-## 1. Macro 介绍
+## intro
 
-**核心问题**：有些逻辑无法在类型系统或普通函数中表达——需要「按语法形状生成代码」，或在编译期做重复代码消除。
+> The functionality and syntax of Rust can be extended with custom definitions called macros. They are given names, and invoked through a consistent syntax: `some_extension!(...)`.
+>
+> There are two ways to define new macros:
+>
+> - **Macros by Example** define new syntax in a higher-level, declarative way.
+> - **Procedural Macros** define function-like macros, custom derives, and custom attributes using functions that operate on input tokens.
 
-Rust 宏在 **编译器展开阶段** 工作，操作的是 TokenStream / AST，不是 C 预处理器的文本替换。展开后的代码再走类型检查，因此比文本宏安全。
+翻译：
 
-| 类型 | 入口 | 特点 |
-|------|------|------|
-| 声明宏 | `macro_rules!` | 模式匹配 + 模板替换，零额外 crate |
-| 过程宏 | `#[proc_macro_derive]` 等 | 用 Rust 写 Rust 代码生成器，可解析任意语法 |
+> Rust 可以通过名为宏的自定义定义来扩展功能和语法；宏有名字，通过统一形式调用：`some_extension!(...)`。
+>
+> 定义方式分两种：**宏-by-Example（声明宏）** 用声明式、更高层的模式匹配定义新语法；**过程宏** 用操作输入 Token 的函数，实现类函数宏、自定义 derive 和自定义属性。
 
-标准库里的 `vec!`、`println!`、`format!` 都是宏——它们需要在编译期根据参数个数/格式串生成不同代码。
+参考：[The Rust Reference - Macros](https://doc.rust-lang.org/reference/macros.html)
 
-> 参考：[The Rust Reference - Macros](https://doc.rust-lang.org/reference/macros.html)
+Rust 宏是编译期语法扩展，属于零成本抽象——生成逻辑全在编译期跑完，展开结果是普通 Rust 代码，运行时无宏本身的开销。底层统一模型：**输入 TokenStream → 处理 → 输出 TokenStream**。
 
-## 2. 主流框架的使用场景
+声明宏用 `macro_rules!` 写模板，调用 `name!()`，和业务代码同 crate，适合简单重复生成。**过程宏**底层是标准 Rust 函数，入参/出参都是 `TokenStream`，必须独立 crate（`proc-macro = true`），不能和业务代码混包；crate 内只做静态 Token 处理，不能引入运行时依赖、不能做 I/O、不能调用业务逻辑。三类过程宏靠**函数上的标记**区分，标记本身不是宏：
 
-宏在生态里主要解决三类问题，而不是「炫技」：
+| 函数标记 | 类别 | 作用对象 | 典型 |
+|----------|------|----------|------|
+| `#[proc_macro_derive(Trait)]` | 派生宏 | `struct` / `enum` / `union` | `#[derive(Serialize)]` |
+| `#[proc_macro_attribute]` | 属性宏 | 任意项（fn、struct、mod、impl…） | `#[tokio::main]`、`#[instrument]` |
+| `#[proc_macro]` | 类函数宏 | 独立表达式 `name!(args)` | `sqlx::query!(...)`、`json!{}` |
 
-| 框架/库 | 宏 | 解决什么 |
-|---------|-----|----------|
-| **serde** | `#[derive(Serialize, Deserialize)]` | 自动为 struct/enum 生成序列化 impl，手写成本极高 |
-| **tokio** | `#[tokio::main]` | 将 `async fn main` 包装为运行时入口 |
-| **thiserror / anyhow** | `#[derive(Error)]` | 声明式错误类型定义 |
-| **tracing** | `#[instrument]` | 自动为函数注入 span 日志 |
-| **async-trait** | `#[async_trait]` | 在 trait 中支持 async fn（语言层尚未原生支持时的方案） |
-| **sqlx / diesel** | `sqlx::query!` 等 | 编译期 SQL 校验或 DSL 生成 |
+使用场景：可变参数、DSL、按类型形状批量生成 impl、给语法项注入/包装逻辑——标准库 `vec!`、serde、tokio 都是这条路。
 
-**设计规律**：
+---
 
-- **derive 宏**：为数据结构批量生成 trait impl
-- **attribute 宏**：改写函数/模块（加 runtime 包装、注入逻辑）
-- **function-like 宏**：构建 DSL（`json!`、`format!`）
+## 对比 C/C++
 
-选宏的标准：**重复模板代码多、且形状可由语法模式描述**。能用泛型 + trait 解决的，优先不用宏。
+### C：文本替换
 
-## 3. 如何编写宏
+```c
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
+int x = MAX(i++, j++);
+// 预处理输出（字符级粘贴，不过类型检查）：
+// int x = ((i++) > (j++) ? (i++) : (j++));
+```
 
-### 3.1 声明宏 `macro_rules!`
+流程：**源码 → 预处理器文本替换 → 编译器**。
+
+### Rust：Token 展开
 
 ```rust
-macro_rules! hashmap {
-    ( $( $key:expr => $val:expr ),* $(,)? ) => {
-        {
-            let mut m = ::std::collections::HashMap::new();
-            $( m.insert($key, $val); )*
-            m
-        }
-    };
+macro_rules! max {
+    ($a:expr, $b:expr) => {{
+        let a = $a;
+        let b = $b;
+        if a > b { a } else { b }
+    }};
+}
+let x = max(i + 1, j + 1);
+// 展开成 Token 树 → 再走 type check / borrow check
+```
+
+流程：**源码 → Token 树 → 宏展开 → 类型检查 → 借用检查 → 代码生成**。
+
+| | C/C++ `#define` | Rust 宏 |
+|---|-----------------|---------|
+| 处理对象 | 文本 | TokenStream |
+| 展开后类型检查 | 否 | 是 |
+| 坑 | 重复求值、优先级 | 报错绕、编译慢 |
+
+---
+
+## 规则
+
+跟用 Netty 得先知道 `ChannelPipeline` 一样，写/读宏先过这几条。
+
+### 声明宏
+
+```rust
+macro_rules! name {
+    ( $pat:ty ) => { ... };              // 单条规则
+    ( $( $i:ident ),+ $(,)? ) => { ... }; // 重复 + 可选尾逗号
 }
 ```
 
-关键概念：
+常用 fragment：`:expr` `:ident` `:ty` `:pat` `:literal` `:tt`。捕获 `$( ... ),*`，模板里 `$( ... )*` 展开。跨 crate 路径写 `::std` 等绝对路径。调试：`cargo expand`。
 
-- **Matcher**：`$( $key:expr => $val:expr ),*` 重复捕获
-- **Transcriber**：`$( m.insert($key, $val); )*` 按捕获展开
-- **Fragment specifiers**：`:expr`、`:ident`、`:ty`、`:pat` 等
-
-调试：用 [`cargo expand`](https://github.com/dtolnay/cargo-expand) 看展开结果。
-
-### 3.2 过程宏
-
-独立 crate，`Cargo.toml` 声明：
+### 过程宏
 
 ```toml
+# macro_crate/Cargo.toml
 [lib]
 proc-macro = true
 ```
 
-三类 API（[RFC 1566](https://rust-lang.github.io/rfcs/1566-proc-macros.html)）：
+```rust
+// 派生宏：标记这个函数处理 derive 输入
+#[proc_macro_derive(Serialize)]
+pub fn derive_serialize(input: TokenStream) -> TokenStream { /* syn + quote */ }
 
-| API | 用途 |
-|-----|------|
-| `#[proc_macro_derive(Name)]` | derive 宏 |
-| `#[proc_macro_attribute]` | 属性宏 |
-| `#[proc_macro]` | 函数式宏 |
+// 属性宏：处理被 #[...] 修饰的任意项
+#[proc_macro_attribute]
+pub fn my_attr(args: TokenStream, input: TokenStream) -> TokenStream { /* ... */ }
 
-常用库：**syn**（解析 Rust 语法）、**quote**（生成 TokenStream）、**proc-macro2**（测试友好）。
+// 类函数宏：处理 xxx!(...) 里的 Token
+#[proc_macro]
+pub fn query(input: TokenStream) -> TokenStream { /* ... */ }
+```
 
-过程宏执行在编译期，**不能**做 I/O 或依赖运行时状态；只能根据输入 TokenStream 生成输出。
+解析/生成用 **syn** + **quote!**。业务 crate 依赖过程宏 crate 使用；过程宏 crate 里不写业务、不连网。
 
-## 4. 案例
+### 使用原则
 
-### 案例 A：声明宏——简化重复 match
+重复模板多、形状由语法决定 → 宏；泛型 + trait 能表达 → 别用宏。生态里记两个就够：**serde**（派生宏生成序列化 impl）、**tokio**（属性宏包装 `async fn main`）。
+
+---
+
+## 实战
+
+### 路由表（声明宏）
 
 ```rust
-macro_rules! match_option {
-    ($opt:expr, Some($v:pat) => $some:expr, None => $none:expr) => {
-        match $opt {
-            Some($v) => $some,
-            None => $none,
+macro_rules! routes {
+    ( $( $path:literal => $handler:ident ),* $(,)? ) => {
+        fn register(app: &mut axum::Router) {
+            $( app.route($path, axum::routing::get($handler)); )*
         }
     };
 }
+routes! { "/health" => health, }
 ```
 
-### 案例 B：理解 `vec!` 的展开思路
+### 测试事务回滚（声明宏）
 
 ```rust
-// vec![1, 2, 3] 本质上类似：
-{
-    let mut temp = Vec::new();
-    temp.push(1);
-    temp.push(2);
-    temp.push(3);
-    temp
-}
-```
-
-标准库用声明宏 + 重复模式生成上述 push 序列。
-
-### 案例 C：derive 宏能做什么（简化示意）
-
-真实 derive（如 serde）会 parse 输入 struct 的字段，为每个字段生成 `serialize_field` 调用。手写一个最小 derive：
-
-```rust
-// 过程宏 crate 中（示意，不可直接编译于普通模块）
-#[proc_macro_derive(Hello)]
-pub fn hello_derive(input: TokenStream) -> TokenStream {
-    // 1. syn::parse_macro_input!(input as DeriveInput)
-    // 2. 提取 struct 名
-    // 3. quote! { impl Hello for #name { fn hello() { println!("Hi"); } } }
-    TokenStream::new()
-}
-```
-
-实际项目直接用 **syn + quote**，不要自己解析 TokenStream。
-
-### 案例 D：何时不该用宏
-
-```rust
-// 泛型即可，不需要宏
-fn max<T: Ord>(a: T, b: T) -> T {
-    if a > b { a } else { b }
+macro_rules! with_tx {
+    ( |$conn:ident| $body:block ) => {{
+        let mut $conn = pool.get().await.unwrap();
+        let tx = $conn.begin().await.unwrap();
+        let out = $body;
+        tx.rollback().await.ok();
+        out
+    }};
 }
 ```
 
 ---
 
-**小结**：宏是编译期代码生成工具。生态里 derive/attribute 宏占主导；自己写宏从 `macro_rules!` 入手，复杂场景用 syn/quote 写过程宏。
+## 别滥用
+
+| 场景 | 原因 |
+|------|------|
+| 函数/泛型/trait 够用 | 宏不参与 trait 解析，IDE 跳转差 |
+| 要稳定公开 API | 报错指向宏调用行，定位成本高 |
+| 想单步调试「宏里」的逻辑 | 只能调试展开后的代码 |
+| 过程宏里做 I/O 或引运行时库 | 构建不可复现；也违反 proc-macro crate 边界 |
+| 深层嵌套 DSL | review 必须 `cargo expand` |
+
+声明宏另有一个老坑：模板里 `$e` 写两次就求值两次，先绑局部变量。
+
+宏是编译期 codegen，不是万能补丁。读代码认 `!` 和 `#[derive]` / `#[attr]`；写代码从 `macro_rules!` 起；复杂 AST 上 syn/quote；不确定就 expand。
 
 **参考**
 
-- [Rust Book - Macros](https://doc.rust-lang.org/book/ch20-05-macros.html)
+- [The Rust Reference - Macros](https://doc.rust-lang.org/reference/macros.html)
 - [The Little Book of Rust Macros](https://veykril.github.io/tlborm/)
-- [serde derive 文档](https://serde.rs/derive.html)
+- [cargo-expand](https://github.com/dtolnay/cargo-expand)
