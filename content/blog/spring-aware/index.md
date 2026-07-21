@@ -2,7 +2,7 @@
 title: "Spring Aware：Bean 如何拿到容器对象"
 description: Aware 回调在 Bean 生命周期中的位置与合理用法
 slug: spring-aware
-date: 2026-07-11
+date: 2022-09-18
 categories:
   - Java
 authors:

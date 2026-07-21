@@ -2,7 +2,7 @@
 title: "事件循环：Node.js 与主流模型对比"
 description: Node.js libuv 各阶段、宏任务与微任务，及 Go/Tokio/Netty 模型对比
 slug: event-loop
-date: 2026-07-19
+date: 2024-12-03
 categories:
   - 运行时
 authors:

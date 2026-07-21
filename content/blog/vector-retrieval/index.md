@@ -2,7 +2,7 @@
 title: "向量检索原理：语义匹配与关键词匹配"
 description: BM25 关键词检索、Embedding 语义检索与 Hybrid + Rerank
 slug: vector-retrieval
-date: 2026-07-12
+date: 2024-02-14
 categories:
   - AI
 authors:

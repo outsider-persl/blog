@@ -2,7 +2,7 @@
 title: "闭包：JS、Rust、Go 的设计与底层"
 description: 三种语言闭包的捕获语义、内存模型与并发陷阱对比
 slug: closure
-date: 2026-07-17
+date: 2023-08-15
 categories:
   - 语言
 authors:

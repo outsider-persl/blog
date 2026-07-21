@@ -2,7 +2,7 @@
 title: "注意力机制：Self-Attention 在算什么"
 description: Q/K/V、Multi-Head Attention、Mask 与 KV Cache
 slug: attention-mechanism
-date: 2026-07-13
+date: 2024-06-08
 categories:
   - AI
 authors:

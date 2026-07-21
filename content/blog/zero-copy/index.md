@@ -2,7 +2,7 @@
 title: "Zero-Copy 零拷贝"
 description: read/write 到 sendfile、DMA Gather 的数据路径与 Java/Netty 实践
 slug: zero-copy
-date: 2026-07-10
+date: 2022-05-12
 categories:
   - 系统
 authors:

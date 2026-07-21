@@ -2,7 +2,7 @@
 title: "Go GMP 调度模型"
 description: Goroutine 的 G/M/P 模型、work stealing、netpoller 与抢占式调度
 slug: go-gmp
-date: 2026-07-20
+date: 2025-04-17
 categories:
   - 语言
 authors:

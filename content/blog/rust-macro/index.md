@@ -2,7 +2,7 @@
 title: "Rust 宏：原理、框架场景与编写实践"
 description: 官方定义、Token 展开模型、与 C/C++ 对比，声明宏/过程宏规则与实战，以及何时别用宏
 slug: rust-macro
-date: 2026-07-21
+date: 2025-10-09
 categories:
   - 语言
 authors:

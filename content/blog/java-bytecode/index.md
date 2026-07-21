@@ -2,7 +2,7 @@
 title: "Java 字节码增强：ASM 与 CGLIB"
 description: ASM 字节码操作与 CGLIB 子类代理，Spring AOP 的底层选型
 slug: java-bytecode
-date: 2026-07-18
+date: 2022-12-06
 categories:
   - Java
 authors:

@@ -2,7 +2,7 @@
 title: "Transformer 架构详解"
 description: Self-Attention、Encoder-Decoder 结构与 KV Cache 推理优化
 slug: transformer
-date: 2026-07-14
+date: 2024-09-21
 categories:
   - AI
 authors:

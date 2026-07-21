@@ -2,7 +2,7 @@
 title: "Vue 生命周期：在什么时候做什么事"
 description: Vue 3 Composition API 生命周期钩子与常见误用
 slug: vue-lifecycle
-date: 2026-07-16
+date: 2023-04-22
 categories:
   - 前端
 authors:
