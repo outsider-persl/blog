@@ -1,5 +1,5 @@
 ---
-title: "Rust 宏入门：从 macro_rules! 到过程宏"
+title: "Rust 宏：原理、框架场景与编写实践"
 date: 2026-07-21
 authors:
   - name: outsider
@@ -7,145 +7,151 @@ authors:
 tags:
   - Rust
   - Macro
-  - 系统编程
 ---
 
-Rust 的宏（Macro）是一种在编译期进行代码生成的元编程机制。与 C/C++ 的文本替换宏不同，Rust 宏基于 AST 操作，类型安全且可控。
+## 1. Macro 介绍
 
-## 为什么需要宏
+**核心问题**：有些逻辑无法在类型系统或普通函数中表达——需要「按语法形状生成代码」，或在编译期做重复代码消除。
 
-宏适合解决以下问题：
+Rust 宏在 **编译器展开阶段** 工作，操作的是 TokenStream / AST，不是 C 预处理器的文本替换。展开后的代码再走类型检查，因此比文本宏安全。
 
-- **减少重复代码**：为多种类型生成相似的 impl 或 match 分支
-- **构建 DSL**：如 `vec![]`、`println!()` 等标准库宏
-- **编译期计算**：在类型系统无法表达时，用宏生成所需代码
-
-## 声明宏：macro_rules!
-
-声明宏是最常用的宏形式，通过 `macro_rules!` 定义：
-
-```rust
-macro_rules! say_hello {
-    () => {
-        println!("Hello, macro!");
-    };
-    ($name:expr) => {
-        println!("Hello, {}!", $name);
-    };
-}
-
-fn main() {
-    say_hello!();
-    say_hello!("Rust");
-}
-```
-
-### 匹配规则
-
-每条规则形如 `($pattern) => { $body }`。常见片段类型（fragment specifier）：
-
-| 片段 | 含义 | 示例 |
+| 类型 | 入口 | 特点 |
 |------|------|------|
-| `$x:expr` | 表达式 | `1 + 2` |
-| `$x:ident` | 标识符 | `foo` |
-| `$x:ty` | 类型 | `i32` |
-| `$x:pat` | 模式 | `Some(x)` |
-| `$x:stmt` | 语句 | `let x = 1;` |
-| `$x:block` | 代码块 | `{ ... }` |
-| `$x:item` | 项（函数、结构体等） | `fn foo() {}` |
+| 声明宏 | `macro_rules!` | 模式匹配 + 模板替换，零额外 crate |
+| 过程宏 | `#[proc_macro_derive]` 等 | 用 Rust 写 Rust 代码生成器，可解析任意语法 |
 
-### 重复模式
+标准库里的 `vec!`、`println!`、`format!` 都是宏——它们需要在编译期根据参数个数/格式串生成不同代码。
 
-用 `$(...)*` 或 `$(...)+` 匹配重复片段：
+> 参考：[The Rust Reference - Macros](https://doc.rust-lang.org/reference/macros.html)
+
+## 2. 主流框架的使用场景
+
+宏在生态里主要解决三类问题，而不是「炫技」：
+
+| 框架/库 | 宏 | 解决什么 |
+|---------|-----|----------|
+| **serde** | `#[derive(Serialize, Deserialize)]` | 自动为 struct/enum 生成序列化 impl，手写成本极高 |
+| **tokio** | `#[tokio::main]` | 将 `async fn main` 包装为运行时入口 |
+| **thiserror / anyhow** | `#[derive(Error)]` | 声明式错误类型定义 |
+| **tracing** | `#[instrument]` | 自动为函数注入 span 日志 |
+| **async-trait** | `#[async_trait]` | 在 trait 中支持 async fn（语言层尚未原生支持时的方案） |
+| **sqlx / diesel** | `sqlx::query!` 等 | 编译期 SQL 校验或 DSL 生成 |
+
+**设计规律**：
+
+- **derive 宏**：为数据结构批量生成 trait impl
+- **attribute 宏**：改写函数/模块（加 runtime 包装、注入逻辑）
+- **function-like 宏**：构建 DSL（`json!`、`format!`）
+
+选宏的标准：**重复模板代码多、且形状可由语法模式描述**。能用泛型 + trait 解决的，优先不用宏。
+
+## 3. 如何编写宏
+
+### 3.1 声明宏 `macro_rules!`
 
 ```rust
-macro_rules! vec {
-    ( $( $x:expr ),* $(,)? ) => {
+macro_rules! hashmap {
+    ( $( $key:expr => $val:expr ),* $(,)? ) => {
         {
-            let mut v = Vec::new();
-            $( v.push($x); )*
-            v
+            let mut m = ::std::collections::HashMap::new();
+            $( m.insert($key, $val); )*
+            m
         }
     };
 }
-
-fn main() {
-    let v = vec![1, 2, 3];
-    assert_eq!(v, vec![1, 2, 3]);
-}
 ```
 
-`$( v.push($x); )*` 会对每个匹配的 `$x` 展开一次 `push` 调用——这正是标准库 `vec!` 宏的核心思路。
+关键概念：
 
-## 实用示例：调试打印
+- **Matcher**：`$( $key:expr => $val:expr ),*` 重复捕获
+- **Transcriber**：`$( m.insert($key, $val); )*` 按捕获展开
+- **Fragment specifiers**：`:expr`、`:ident`、`:ty`、`:pat` 等
 
-```rust
-macro_rules! dbg_print {
-    ($($val:expr),+) => {
-        $( println!("{} = {:?}", stringify!($val), $val); )+
-    };
-}
+调试：用 [`cargo expand`](https://github.com/dtolnay/cargo-expand) 看展开结果。
 
-fn main() {
-    let x = 42;
-    let name = "Rust";
-    dbg_print!(x, name);
-}
-```
+### 3.2 过程宏
 
-## 过程宏简介
-
-过程宏（Procedural Macro）是 Rust 1.15+ 引入的高级宏，以 crate 形式编写，分为三类：
-
-| 类型 | 属性 | 用途 |
-|------|------|------|
-| 派生宏 | `#[derive(MyTrait)]` | 自动实现 trait，如 `serde` 的 `Serialize` |
-| 属性宏 | `#[my_attr]` | 修饰项，如 `#[tokio::main]` |
-| 函数式宏 | `my_macro!(...)` | 类似声明宏，但可访问完整 TokenStream |
-
-过程宏 crate 必须声明：
+独立 crate，`Cargo.toml` 声明：
 
 ```toml
 [lib]
 proc-macro = true
 ```
 
-示例（派生宏骨架）：
+三类 API（[RFC 1566](https://rust-lang.github.io/rfcs/1566-proc-macros.html)）：
+
+| API | 用途 |
+|-----|------|
+| `#[proc_macro_derive(Name)]` | derive 宏 |
+| `#[proc_macro_attribute]` | 属性宏 |
+| `#[proc_macro]` | 函数式宏 |
+
+常用库：**syn**（解析 Rust 语法）、**quote**（生成 TokenStream）、**proc-macro2**（测试友好）。
+
+过程宏执行在编译期，**不能**做 I/O 或依赖运行时状态；只能根据输入 TokenStream 生成输出。
+
+## 4. 案例
+
+### 案例 A：声明宏——简化重复 match
 
 ```rust
-use proc_macro::TokenStream;
+macro_rules! match_option {
+    ($opt:expr, Some($v:pat) => $some:expr, None => $none:expr) => {
+        match $opt {
+            Some($v) => $some,
+            None => $none,
+        }
+    };
+}
+```
 
-#[proc_macro_derive(HelloMacro)]
-pub fn hello_macro_derive(input: TokenStream) -> TokenStream {
-    // 解析 input，生成 impl 代码
+### 案例 B：理解 `vec!` 的展开思路
+
+```rust
+// vec![1, 2, 3] 本质上类似：
+{
+    let mut temp = Vec::new();
+    temp.push(1);
+    temp.push(2);
+    temp.push(3);
+    temp
+}
+```
+
+标准库用声明宏 + 重复模式生成上述 push 序列。
+
+### 案例 C：derive 宏能做什么（简化示意）
+
+真实 derive（如 serde）会 parse 输入 struct 的字段，为每个字段生成 `serialize_field` 调用。手写一个最小 derive：
+
+```rust
+// 过程宏 crate 中（示意，不可直接编译于普通模块）
+#[proc_macro_derive(Hello)]
+pub fn hello_derive(input: TokenStream) -> TokenStream {
+    // 1. syn::parse_macro_input!(input as DeriveInput)
+    // 2. 提取 struct 名
+    // 3. quote! { impl Hello for #name { fn hello() { println!("Hi"); } } }
     TokenStream::new()
 }
 ```
 
-## 宏 vs 泛型 vs 函数
+实际项目直接用 **syn + quote**，不要自己解析 TokenStream。
 
-| 方式 | 适用场景 |
-|------|----------|
-| 函数 | 运行时逻辑，类型固定或可泛化 |
-| 泛型 | 编译期单态化，类型安全 |
-| 声明宏 | 语法扩展、重复代码生成 |
-| 过程宏 | 复杂 AST 变换、derive 实现 |
+### 案例 D：何时不该用宏
 
-## 调试技巧
+```rust
+// 泛型即可，不需要宏
+fn max<T: Ord>(a: T, b: T) -> T {
+    if a > b { a } else { b }
+}
+```
 
-- 使用 [`cargo expand`](https://github.com/dtolnay/cargo-expand) 查看宏展开结果
-- 编译错误信息会指向宏调用处，注意阅读 `note` 提示
-- 优先尝试泛型/函数，确实需要语法扩展时再引入宏
+---
 
-## 小结
+**小结**：宏是编译期代码生成工具。生态里 derive/attribute 宏占主导；自己写宏从 `macro_rules!` 入手，复杂场景用 syn/quote 写过程宏。
 
-- `macro_rules!` 适合大多数场景，学习成本低
-- 重复模式 `$(...)*` 是构建集合类宏的关键
-- 过程宏用于 derive、属性修饰等高级场景
-- 宏是「最后手段」，能用函数和泛型解决的不要滥用宏
+**参考**
 
-## 参考
-
-- [The Rust Reference - Macros](https://doc.rust-lang.org/reference/macros.html)
+- [Rust Book - Macros](https://doc.rust-lang.org/book/ch20-05-macros.html)
 - [The Little Book of Rust Macros](https://veykril.github.io/tlborm/)
-- [Rust Book - Macros](https://doc.rust-lang.org/book/ch19-06-macros.html)
+- [serde derive 文档](https://serde.rs/derive.html)

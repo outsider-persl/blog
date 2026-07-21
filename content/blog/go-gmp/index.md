@@ -1,224 +1,109 @@
 ---
-title: "Go 大数运算：math/big 与 GMP"
+title: "Go GMP 调度模型"
 date: 2026-07-20
 authors:
   - name: outsider
     link: https://github.com/outsider-persl
 tags:
   - Go
-  - math/big
-  - 大数运算
+  - Goroutine
+  - 调度
 ---
 
-Go 原生整数类型（`int64` 等）有固定位宽限制。当需要任意精度运算时，标准库 `math/big` 提供了纯 Go 实现的大数支持。
+## 核心问题
 
-## 为什么需要大数
+Go 要支撑 **百万级 Goroutine**，但不能给每个 Goroutine 绑定一个 OS 线程（M:N 调度）。GMP 就是 Go runtime 在用户态实现的 **M:N 线程调度模型**。
+
+## G、M、P 是什么
+
+| 角色 | 全称 | 职责 |
+|------|------|------|
+| **G** | Goroutine | 用户态协程，含栈、PC、状态 |
+| **M** | Machine | OS 线程，真正在 CPU 上执行 |
+| **P** | Processor | 逻辑处理器，持有本地 G 队列，M 必须绑定 P 才能执行 G |
+
+```mermaid
+flowchart LR
+  subgraph P_queue [P local run queue]
+    G1[G]
+    G2[G]
+    G3[G]
+  end
+  M[M OS thread] --> P[P]
+  P --> P_queue
+  GR[Global run queue] -.->|steal| P
+```
+
+> 参考：[Go Scheduler Design Doc](https://golang.org/s/go11sched)
+
+## 调度关键点
+
+### 1. Work Stealing
+
+P 的本地队列空时，从其他 P **偷** 一半 G，或从全局队列取，避免某个 M 空闲而其他 M 积压。
+
+### 2. 系统调用时解绑 P
+
+G 进入阻塞 syscall 时，M 与 P 解绑，P 可以交给其他 M 继续跑队列里的 G——**线程不被一个阻塞调用拖死**。
+
+### 3. network poller
+
+网络 I/O 由 runtime 的 netpoller（epoll/kqueue 等）管理，就绪的 G 重新放入 run queue，**避免 goroutine 阻塞在 read/write 上占用 M**。
+
+### 4. GOMAXPROCS
+
+`runtime.GOMAXPROCS(n)` 决定 **P 的数量**（默认 = CPU 核数）。P 数 = 同时并行执行 Go 代码的上限。
+
+### 5. 抢占式调度（Go 1.14+）
+
+纯 Go 代码长时间不触发函数调用时，旧版本无法切换 G；1.14 起基于 **异步抢占**（signal + stack guard）让 runtime 能打断长时间运行的 G，降低尾延迟。
+
+> 参考：[Go 1.14 release notes - Preemption](https://go.dev/doc/go1.14#runtime)
+
+## Goroutine 栈
+
+- 初始栈很小（约 2KB），**动态扩缩**（分段栈 → 连续栈）
+- 对比 OS 线程默认 MB 级栈，这是 M:N 能开大量 G 的基础
+
+## 与线程、协程对比
+
+| | OS Thread | Goroutine |
+|---|-----------|-----------|
+| 创建成本 | 高（内核参与） | 低（用户态） |
+| 栈 | MB 级固定 | KB 级可增长 |
+| 调度 | 内核 | Go runtime（GMP） |
+| 切换 | 内核态，成本高 | 用户态，成本低 |
+
+## 实战含义
 
 ```go
-package main
-
-import "fmt"
-
-func main() {
-    var a int64 = 9223372036854775807 // int64 最大值
-    fmt.Println(a + 1)                // 溢出：-9223372036854775808
+// 开 10 万个 G 做 I/O 没问题；开 10 万个 thread 会崩
+for i := 0; i < 100000; i++ {
+    go func() {
+        resp, _ := http.Get("https://example.com")
+        resp.Body.Close()
+    }()
 }
 ```
 
-常见使用场景：
+**注意**：
 
-- **密码学**：RSA、椭圆曲线等大整数模幂运算
-- **金融计算**：高精度小数，避免浮点误差
-- **组合数学**：阶乘、斐波那契第 N 项（N 很大时）
-- **科学计算**：超出 64 位范围的整数
+- CPU 密集任务开再多 G 也不会超过 `GOMAXPROCS` 的并行度，反而增加调度开销
+- 阻塞操作（无 netpoller 覆盖的）仍会占住 M
+- 不要用 `runtime.NumGoroutine()` 做精确并发控制，用 channel / semaphore / worker pool
 
-## math/big 三种类型
+## 调试
 
-| 类型 | 用途 |
-|------|------|
-| `big.Int` | 任意精度整数 |
-| `big.Rat` | 任意精度有理数（分数） |
-| `big.Float` | 任意精度浮点数 |
-
-### big.Int 基础
-
-```go
-package main
-
-import (
-    "fmt"
-    "math/big"
-)
-
-func main() {
-    a := new(big.Int)
-    a.SetString("9223372036854775807", 10)
-
-    b := big.NewInt(1)
-    result := new(big.Int).Add(a, b)
-
-    fmt.Println(result) // 9223372036854775808
-}
+```bash
+GODEBUG=schedtrace=1000,scheddetail=1 go run main.go  # 每 1s 打印调度 trace
 ```
 
-常用方法：
+`pprof` 看 goroutine 阻塞：`go tool pprof http://localhost:6060/debug/pprof/goroutine`
 
-```go
-x := big.NewInt(10)
-y := big.NewInt(3)
+---
 
-sum  := new(big.Int).Add(x, y)    // 13
-diff := new(big.Int).Sub(x, y)    // 7
-prod := new(big.Int).Mul(x, y)    // 30
-quot := new(big.Int).Quo(x, y)    // 3
-rem  := new(big.Int).Mod(x, y)    // 1
+**参考**
 
-// 幂运算
-pow := new(big.Int).Exp(big.NewInt(2), big.NewInt(100), nil)
-fmt.Println(pow) // 2^100
-```
-
-### big.Rat 有理数
-
-适合需要精确分数表示的场景：
-
-```go
-package main
-
-import (
-    "fmt"
-    "math/big"
-)
-
-func main() {
-    a := big.NewRat(1, 3) // 1/3
-    b := big.NewRat(1, 6) // 1/6
-
-    sum := new(big.Rat).Add(a, b)
-    fmt.Println(sum.FloatString(4)) // 0.5000
-}
-```
-
-### big.Float 高精度浮点
-
-```go
-package main
-
-import (
-    "fmt"
-    "math/big"
-)
-
-func main() {
-    f := new(big.Float).SetPrec(256) // 256 位精度
-    f.SetString("3.141592653589793238462643383279")
-
-    pi := new(big.Float).Mul(f, big.NewFloat(2))
-    fmt.Println(pi.Text('f', 20))
-}
-```
-
-## 与 int64 对比
-
-| 特性 | int64 | big.Int |
-|------|-------|---------|
-| 范围 | ±2^63-1 | 仅受内存限制 |
-| 性能 | 极快（单条 CPU 指令） | 较慢（堆分配 + 算法） |
-| 零值 | 可用 | 需 `new()` 或 `Set*` 初始化 |
-| 不可变语义 | 值类型 | 方法修改 receiver，也提供 `new(T).Op(x,y)` 链式风格 |
-
-**原则**：只在确实需要超出 64 位范围时使用 `big.Int`，否则原生类型更高效。
-
-## 实用示例：大阶乘
-
-```go
-package main
-
-import (
-    "fmt"
-    "math/big"
-)
-
-func factorial(n int64) *big.Int {
-    result := big.NewInt(1)
-    for i := int64(2); i <= n; i++ {
-        result.Mul(result, big.NewInt(i))
-    }
-    return result
-}
-
-func main() {
-    fmt.Println(factorial(100))
-    // 933262154439441526816992388562667004907159682643816214685929638952175999932495971547169477...
-}
-```
-
-## 实用示例：斐波那契
-
-```go
-package main
-
-import (
-    "fmt"
-    "math/big"
-)
-
-func fib(n int) *big.Int {
-    if n <= 1 {
-        return big.NewInt(int64(n))
-    }
-    a, b := big.NewInt(0), big.NewInt(1)
-    for i := 2; i <= n; i++ {
-        a, b = b, new(big.Int).Add(a, b)
-    }
-    return b
-}
-
-func main() {
-    fmt.Println(fib(1000)) // 第 1000 个斐波那契数
-}
-```
-
-## 与 GNU GMP 的关系
-
-[GNU MP (GMP)](https://gmplib.org/) 是 C 语言编写的高性能任意精度算术库，被 GCC、PARI 等广泛使用。
-
-Go 标准库 **`math/big` 不依赖 GMP**，是完全用 Go 实现的。两者对比：
-
-| | math/big | GNU GMP (via cgo) |
-|---|----------|-------------------|
-| 依赖 | 纯 Go，无 CGO | 需要 C 编译器和 GMP 库 |
-| 交叉编译 | 简单 | 复杂 |
-| 性能 | 良好 | 通常更快（高度优化的 C 汇编） |
-| 适用 | 绝大多数 Go 项目 | 极端性能需求的密码学/科学计算 |
-
-若需要 GMP 级别的性能，可使用第三方绑定如 [`github.com/ncw/gmp`](https://github.com/ncw/gmp)，但需要开启 CGO：
-
-```go
-// 需要 CGO_ENABLED=1 且系统安装 libgmp
-// import "github.com/ncw/gmp"
-```
-
-对大多数 Go 应用，`math/big` 已经足够。
-
-## 并发注意事项
-
-`big.Int` 等类型的方法会修改 receiver，**不是并发安全的**。多个 goroutine 共享同一个 `*big.Int` 时需要加锁，或为每个 goroutine 分配独立实例。
-
-```go
-// 安全：每个 goroutine 使用自己的变量
-result := new(big.Int).Mul(big.NewInt(a), big.NewInt(b))
-```
-
-## 小结
-
-- `math/big` 提供 `Int`、`Rat`、`Float` 三种任意精度类型
-- 适合密码学、大整数、高精度小数等场景
-- 性能低于原生类型，仅在必要时使用
-- 纯 Go 实现，无需 CGO；GMP 绑定适合极端性能需求
-
-## 参考
-
-- [Go math/big 官方文档](https://pkg.go.dev/math/big)
-- [GNU GMP 官网](https://gmplib.org/)
-- [Effective Go - 大数](https://go.dev/doc/effective_go#big)
+- [Go Scheduler Design Doc](https://golang.org/s/go11sched)
+- [The Go Memory Model](https://go.dev/ref/mem)
+- [Analysis of the Go runtime scheduler (2019)](https://www.ardanlabs.com/blog/2018/08/scheduling-in-go-part1.html)
