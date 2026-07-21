@@ -1,0 +1,21 @@
+<div class="home-profile">
+  <img
+    class="home-avatar"
+    src="{{ "images/avatar.png" | relURL }}"
+    alt="outsider"
+    width="72"
+    height="72"
+  />
+  <div class="home-profile-info">
+    <span class="home-profile-name">outsider</span>
+    <a
+      class="home-profile-github"
+      href="https://github.com/outsider-persl"
+      target="_blank"
+      rel="noreferrer"
+    >
+      {{ partial "utils/icon.html" (dict "name" "github" "attributes" "height=16 width=16") }}
+      github.com/outsider-persl
+    </a>
+  </div>
+</div>

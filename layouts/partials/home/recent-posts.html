@@ -1,0 +1,27 @@
+{{- $section := site.GetPage "blog" -}}
+{{- if $section -}}
+  {{- $pages := partial "utils/sort-pages" (dict "page" $section "by" site.Params.blog.list.sortBy "order" site.Params.blog.list.sortOrder) -}}
+  <section class="home-recent">
+    <h2 class="home-recent-title">// recent.log</h2>
+    {{- range first 3 $pages }}
+      <article class="home-recent-item home-recent-item--row">
+        <a class="home-recent-cover-link" href="{{ .RelPermalink }}" aria-hidden="true" tabindex="-1">
+          {{ partial "utils/post-cover.html" (dict "Page" . "class" "home-recent-cover") }}
+        </a>
+        <div class="home-recent-body">
+          <div class="home-recent-meta">
+            <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "2006-01-02" }}</time>
+            {{- with .Params.tags }}
+              <span class="home-recent-cat">{{ index . 0 }}</span>
+            {{- end }}
+          </div>
+          <a class="home-recent-link home-recent-link--inline" href="{{ .RelPermalink }}">{{ .Title }}</a>
+          {{- with .Description }}
+            <p class="home-recent-desc">{{ . | plainify }}</p>
+          {{- end }}
+        </div>
+      </article>
+    {{- end }}
+    <a class="home-recent-more" href="{{ $section.RelPermalink }}">$ ls blog/ →</a>
+  </section>
+{{- end -}}

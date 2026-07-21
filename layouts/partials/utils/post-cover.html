@@ -1,0 +1,18 @@
+{{- /*
+  文章封面：page bundle 内 cover.svg / cover.png，或通过 front matter cover 指定文件名
+  调用：{{ partial "utils/post-cover.html" (dict "Page" . "class" "blog-list-cover") }}
+*/ -}}
+{{- $page := .Page -}}
+{{- $class := .class | default "post-cover" -}}
+{{- $name := $page.Params.cover | default "cover.*" -}}
+{{- $img := $page.Resources.GetMatch $name -}}
+{{- if $img -}}
+  <img
+    class="{{ $class }}"
+    src="{{ $img.RelPermalink }}"
+    alt="{{ $page.Title }}"
+    loading="lazy"
+    width="56"
+    height="56"
+  />
+{{- end -}}

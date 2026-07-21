@@ -1,0 +1,14 @@
+{{ define "main" }}
+  <div class="hx:mx-auto hx:flex hextra-max-page-width">
+    {{ partial "sidebar.html" (dict "context" . "disableSidebar" true "displayPlaceholder" true) }}
+    <article class="hx:w-full hx:break-words hx:flex hx:min-w-0 hx:justify-center hx:pb-10 hx:pr-[calc(env(safe-area-inset-right)-1.5rem)]">
+      <main id="content" class="site-page hx:w-full hx:min-w-0 hx:px-6 hx:md:px-12">
+        {{ partial "site/page-header.html" (dict "title" .Title "label" "关于" "desc" .Description) }}
+        <div class="content site-page-body">{{ .Content }}</div>
+        {{- if eq .File.BaseFileName "about" -}}
+          {{ partial "about/links.html" . }}
+        {{- end -}}
+      </main>
+    </article>
+  </div>
+{{ end }}

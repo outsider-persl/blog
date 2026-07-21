@@ -1,0 +1,10 @@
+{{- $title := .title -}}
+{{- $label := .label | default "page" -}}
+{{- $desc := .desc -}}
+<header class="page-header">
+  <span class="page-header-label">// {{ $label }}</span>
+  <h1 class="page-header-title">{{ $title }}</h1>
+  {{- with $desc -}}
+    <p class="page-header-desc">{{ . }}</p>
+  {{- end -}}
+</header>

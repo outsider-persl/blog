@@ -1,6 +1,10 @@
 ---
 title: "Transformer 架构详解"
+description: Self-Attention、Encoder-Decoder 结构与 KV Cache 推理优化
+slug: transformer
 date: 2026-07-14
+categories:
+  - AI
 authors:
   - name: outsider
     link: https://github.com/outsider-persl
@@ -47,7 +51,7 @@ GPT 类只用 **Decoder**；BERT 只用 **Encoder**。
 
 对每个 token 算 Query/Key/Value，注意力权重 = softmax(QKᵀ / √dₖ)，输出 = 权重加权和 V。
 
-见 [注意力机制](blog/attention-mechanism/) 一文。
+见 [注意力机制](attention-mechanism/) 一文。
 
 ### 2. Multi-Head
 

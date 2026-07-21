@@ -1,6 +1,10 @@
 ---
 title: "Rust 宏：原理、框架场景与编写实践"
+description: 声明宏与过程宏的原理、serde/tokio 等框架场景，以及 macro_rules 编写实践
+slug: rust-macro
 date: 2026-07-21
+categories:
+  - 语言
 authors:
   - name: outsider
     link: https://github.com/outsider-persl

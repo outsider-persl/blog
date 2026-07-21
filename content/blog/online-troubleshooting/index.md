@@ -1,6 +1,10 @@
 ---
 title: "线上问题排查实战"
+description: CPU/OOM/延迟飙高的排查流程、指标与常用工具
+slug: online-troubleshooting
 date: 2026-07-15
+categories:
+  - 工程
 authors:
   - name: outsider
     link: https://github.com/outsider-persl

@@ -1,0 +1,16 @@
+{{- $blog := site.GetPage "/blog" -}}
+<div class="tag-filter">
+  <span class="tag-filter-label">// filter --tag</span>
+  <div class="tag-filter-list">
+    <a
+      class="tag-filter-item{{ if and (eq $.Kind "section") (eq $.Section "blog") }} tag-filter-item--active{{ end }}"
+      href="{{ $blog.RelPermalink }}"
+    >全部</a>
+    {{- range site.Taxonomies.tags.ByCount }}
+      <a
+        class="tag-filter-item{{ if eq $.RelPermalink .Page.RelPermalink }} tag-filter-item--active{{ end }}"
+        href="{{ .Page.RelPermalink }}"
+      >{{ .Page.LinkTitle }}<span class="tag-filter-count">{{ .Count }}</span></a>
+    {{- end }}
+  </div>
+</div>

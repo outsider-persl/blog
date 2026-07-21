@@ -30,11 +30,19 @@ fi
 
 mkdir -p "$POST_DIR"
 
+# 占位封面（可自行替换为技术栈 logo）
+cat > "${POST_DIR}/cover.svg" <<'SVGEOF'
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#2d2d2d"/><text x="32" y="38" text-anchor="middle" fill="#888" font-family="monospace" font-size="14">post</text></svg>
+SVGEOF
+
 cat > "$POST_FILE" <<EOF
 ---
 title: "${TITLE}"
+description: ""
+slug: ${SLUG}
 date: ${DATE}
 draft: true
+categories: []
 authors:
   - name: outsider
     link: https://github.com/outsider-persl
@@ -46,4 +54,5 @@ tags: []
 EOF
 
 echo "已创建草稿: $POST_FILE"
+echo "已生成占位封面: ${POST_DIR}/cover.svg （请替换为技术栈 logo）"
 echo "编辑完成后，删除 front matter 中的 draft: true 即可发布。"

@@ -1,0 +1,19 @@
+{{- $paginator := . -}}
+{{- $prevText := (T "previous") | default "上一页" -}}
+{{- $nextText := (T "next") | default "下一页" -}}
+
+<aside class="blog-pager-rail" aria-label="pagination">
+  <span class="blog-pager-rail-status">{{ $paginator.PageNumber }}/{{ $paginator.TotalPages }}</span>
+  <div class="blog-pager-rail-actions">
+    {{- if $paginator.HasPrev -}}
+      <a class="blog-pager-rail-btn" href="{{ $paginator.Prev.URL }}" rel="prev" title="{{ $prevText }}">{{ $prevText }}</a>
+    {{- else -}}
+      <span class="blog-pager-rail-btn blog-pager-rail-btn--disabled" aria-disabled="true">{{ $prevText }}</span>
+    {{- end -}}
+    {{- if $paginator.HasNext -}}
+      <a class="blog-pager-rail-btn" href="{{ $paginator.Next.URL }}" rel="next" title="{{ $nextText }}">{{ $nextText }}</a>
+    {{- else -}}
+      <span class="blog-pager-rail-btn blog-pager-rail-btn--disabled" aria-disabled="true">{{ $nextText }}</span>
+    {{- end -}}
+  </div>
+</aside>

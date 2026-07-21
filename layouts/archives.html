@@ -1,0 +1,37 @@
+{{ define "main" }}
+  {{- $section := site.Params.archives.section | default "blog" -}}
+  {{- $dateFormat := site.Params.archives.dateFormat | default "01-02" -}}
+  {{- $pages := where site.RegularPages "Section" $section -}}
+  {{- $groups := $pages.GroupByDate "2006" "desc" -}}
+  <div class="hx:mx-auto hx:flex hextra-max-page-width">
+    {{ partial "sidebar.html" (dict "context" . "disableSidebar" true "displayPlaceholder" true) }}
+    <article class="hx:w-full hx:break-words hx:flex hx:min-w-0 hx:justify-center hx:pb-10 hx:pr-[calc(env(safe-area-inset-right)-1.5rem)]">
+      <main id="content" class="site-page hx:w-full hx:min-w-0 hx:px-6 hx:md:px-12">
+        {{ partial "site/page-header.html" (dict "title" .Title "label" "归档" "desc" "按时间线浏览全部文章。") }}
+        {{- if $groups }}
+          {{- range $groups }}
+            <section class="archives-year">
+              <h2 class="archives-year-title">{{ .Key }}</h2>
+              <div class="archives-timeline">
+                {{- range .Pages }}
+                  {{- $page := . -}}
+                  <div class="archives-entry">
+                    <time class="archives-date" datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format $dateFormat }}</time>
+                    <div class="archives-entry-body">
+                      <a class="archives-link" href="{{ .RelPermalink }}">{{ .Title }}</a>
+                      {{- with .Params.tags }}
+                        <span class="archives-tags">{{ partial "tags.html" (dict "context" $page) }}</span>
+                      {{- end }}
+                    </div>
+                  </div>
+                {{- end }}
+              </div>
+            </section>
+          {{- end }}
+        {{- else }}
+          <p class="site-empty">暂无文章</p>
+        {{- end }}
+      </main>
+    </article>
+  </div>
+{{- end -}}

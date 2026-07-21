@@ -23,7 +23,7 @@ cd blog
 ./scripts/dev.sh      # 本地预览
 ```
 
-本地地址：http://localhost:1313/blog/
+本地地址：http://localhost:1313/blog/（文章如 `/blog/rust-macro/`）
 
 ## 目录
 
@@ -58,12 +58,52 @@ title: outsider's blog
 ```yaml
 ---
 title: "文章标题"
+description: "一句话摘要"
+slug: my-topic
 date: 2026-07-21
 tags: [Rust, Go]
+categories: [语言]
 ---
 ```
 
-配图放在文章目录下，与 `index.md` 同级，Markdown 中直接引用文件名即可。
+### 文章封面（列表 / 首页展示）
+
+每篇文章目录下放封面图，**固定命名** `cover.svg` 或 `cover.png`（与 `index.md` 同级）：
+
+```
+content/blog/my-topic/
+├── index.md
+└── cover.svg    # 56×56 展示，建议方形 SVG/PNG
+```
+
+站点会自动在首页「最近三篇」和 Blog 列表页读取该文件，**无需**在 front matter 里额外配置。若使用其他文件名，可在 front matter 指定：
+
+```yaml
+cover: my-icon.png
+```
+
+**推荐图标来源**（SVG，深色主题友好）：
+
+```bash
+# Simple Icons（技术栈 logo）
+curl -sL "https://cdn.simpleicons.org/rust/DEA584" -o content/blog/my-topic/cover.svg
+curl -sL "https://cdn.simpleicons.org/go/00ADD8" -o content/blog/my-topic/cover.svg
+curl -sL "https://cdn.simpleicons.org/vuedotjs/4FC08D" -o content/blog/my-topic/cover.svg
+```
+
+也可自行绘制 SVG，或把 PNG 放入同目录。更换封面后 `./scripts/dev.sh` 预览即可。
+
+**站点头像**：替换 `static/images/avatar.png`（首页与 About 共用）。
+
+### 标签筛选
+
+- Blog 页顶部有标签栏，点击跳转到对应标签下的文章列表
+- 导航栏 **Tags** 可浏览全部标签
+- 文章 front matter 的 `tags` 字段决定归属，例如 `tags: [Rust, Macro]`
+
+### 正文配图
+
+Markdown 中引用同目录图片：`![说明](diagram.png)`
 
 ## 本地预览
 
@@ -72,7 +112,8 @@ tags: [Rust, Go]
 ```
 
 - 首页：http://localhost:1313/blog/
-- 文章：http://localhost:1313/blog/blog/\<slug>/
+- 文章：http://localhost:1313/blog/\<slug>/
+- 标签：http://localhost:1313/blog/tags/rust/
 
 `dev.sh` 会包含草稿；确认无误后去掉 `draft: true` 再部署。
 
@@ -103,7 +144,5 @@ git push
 **样式丢失 / 链接 404**：检查 `baseURL` 是否与 GitHub Pages 地址一致（含末尾 `/`）。
 
 **本地根路径 404**：请访问 `http://localhost:1313/blog/`，不要直接打开 `http://localhost:1313/`。
-
-**文章 URL 有两层 `/blog/blog/`**：仓库名与内容目录都叫 `blog`，属正常现象；站内链接请用相对路径，如 `blog/my-topic/`。
 
 **构建失败**：确认 Hugo 为 Extended 版，本地先运行 `./scripts/setup.sh` 排查。
