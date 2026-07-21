@@ -3,7 +3,6 @@ title: "Redis 数据结构"
 description: 从全局 KV 架构、SDS、redisObject 到 quicklist、listpack、跳表等底层编码，覆盖 Redis 6/7 主流实现与面试常考的 ziplist 演进
 slug: redis
 date: 2026-02-28
-draft: true
 categories:
   - 中间件
 authors:
