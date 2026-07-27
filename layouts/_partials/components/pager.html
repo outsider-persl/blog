@@ -4,12 +4,23 @@
 {{- $next := false -}}
 
 {{- if eq .Section "blog" -}}
-  {{- $pages := where site.RegularPages "Section" "blog" -}}
-  {{- $pages = sort $pages "Date" "asc" -}}
-  {{- range $i, $p := $pages -}}
-    {{- if eq $p.RelPermalink $.RelPermalink -}}
-      {{- with index $pages (sub $i 1) -}}{{- $prev = . -}}{{- end -}}
-      {{- with index $pages (add $i 1) -}}{{- $next = . -}}{{- end -}}
+  {{- if .Params.series -}}
+    {{- $seriesName := index .Params.series 0 -}}
+    {{- $pages := partial "blog/sort-series-pages.html" (dict "Pages" (where site.RegularPages "Params.series" "intersect" (slice $seriesName))) -}}
+    {{- range $i, $p := $pages -}}
+      {{- if eq $p.RelPermalink $.RelPermalink -}}
+        {{- with index $pages (sub $i 1) -}}{{- $prev = . -}}{{- end -}}
+        {{- with index $pages (add $i 1) -}}{{- $next = . -}}{{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- else -}}
+    {{- $pages := where site.RegularPages "Section" "blog" -}}
+    {{- $pages = sort $pages "Date" "asc" -}}
+    {{- range $i, $p := $pages -}}
+      {{- if eq $p.RelPermalink $.RelPermalink -}}
+        {{- with index $pages (sub $i 1) -}}{{- $prev = . -}}{{- end -}}
+        {{- with index $pages (add $i 1) -}}{{- $next = . -}}{{- end -}}
+      {{- end -}}
     {{- end -}}
   {{- end -}}
 {{- else -}}

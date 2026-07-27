@@ -1,0 +1,30 @@
+{{- $variant := .variant | default "full" -}}
+{{- $pages := partial "blog/sort-series-pages.html" (dict "Pages" .Pages) -}}
+{{- $current := .currentPage -}}
+{{- if $pages -}}
+<nav class="series-article-nav{{ if eq $variant "rail" }} series-article-nav--rail{{ end }}" aria-label="系列文章">
+  <ol class="series-article-list">
+    {{- range $i, $p := $pages -}}
+      {{- $isCurrent := false -}}
+      {{- if $current -}}
+        {{- if eq $p.RelPermalink $current.RelPermalink -}}
+          {{- $isCurrent = true -}}
+        {{- end -}}
+      {{- end -}}
+      <li class="series-article-item{{ if $isCurrent }} is-current{{ end }}">
+        <span class="series-article-index">{{ add $i 1 }}</span>
+        <div class="series-article-body">
+          <a class="series-article-link" href="{{ $p.RelPermalink }}" title="{{ $p.Title }}"{{ if $isCurrent }} aria-current="page"{{ end }}>
+            {{ $p.Title }}
+          </a>
+          {{- if ne $variant "rail" -}}
+          <time class="series-article-date" datetime="{{ $p.Date.Format "2006-01-02" }}">
+            {{ partial "utils/format-date" $p.Date }}
+          </time>
+          {{- end -}}
+        </div>
+      </li>
+    {{- end -}}
+  </ol>
+</nav>
+{{- end -}}

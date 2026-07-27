@@ -7,6 +7,9 @@ enableRobotsTXT: true
 enableGitInfo: true
 hasCJKLanguage: true
 
+# 允许构建 publish date 在未来的文章（系列文章按日期排序预填了 staggered date）
+buildFuture: true
+
 module:
   imports:
     - path: github.com/imfing/hextra
@@ -18,6 +21,11 @@ outputs:
 # 文章 URL 扁平化：/blog/<slug>/（slug 在各文章 front matter 中指定）
 permalinks:
   blog: /:slug/
+
+taxonomies:
+  tag: tags
+  category: categories
+  series: series
 
 markup:
   goldmark:
@@ -45,15 +53,27 @@ menu:
     - name: 博客
       pageRef: /blog
       weight: 1
+      params:
+        type: link
+        icon: newspaper
     - name: 标签
       pageRef: /tags
       weight: 2
+      params:
+        type: link
+        icon: tag
     - name: 归档
       pageRef: /archives
       weight: 3
+      params:
+        type: link
+        icon: archive
     - name: 关于
       pageRef: /about
       weight: 4
+      params:
+        type: link
+        icon: user
     - name: Search
       weight: 5
       params:

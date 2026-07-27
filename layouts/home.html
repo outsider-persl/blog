@@ -1,15 +1,23 @@
 {{ define "main" }}
-  <div class="hx:mx-auto hx:flex hextra-max-page-width">
+  <div class="home-shell hx:mx-auto hx:flex">
     {{ partial "sidebar.html" (dict "context" . "disableSidebar" true) }}
-    <main
-      id="content"
-      class="hx:w-full hx:break-words hx:min-w-0 hx:pb-10 hx:pl-[max(env(safe-area-inset-left),1.5rem)] hx:pr-[max(env(safe-area-inset-left),1.5rem)]"
-    >
-      <div class="home-page site-page">
+    <div class="home-layout hx:w-full hx:min-w-0 hx:pb-10">
+      <section class="home-top">
         {{ partial "home/profile-header.html" . }}
-        {{ .Content }}
-        {{ partial "home/recent-posts.html" . }}
-      </div>
-    </main>
+      </section>
+      <section class="home-body">
+        <div class="home-columns">
+          <aside class="home-col home-col--quote" aria-label="引言">
+            <div class="content">{{ .Content }}</div>
+          </aside>
+          <section class="home-col home-col--recent" aria-label="最近文章">
+            {{ partial "home/recent-posts.html" . }}
+          </section>
+          <aside class="home-col home-col--series" aria-label="文章系列">
+            {{ partial "blog/series-rail.html" (dict "context" .) }}
+          </aside>
+        </div>
+      </section>
+    </div>
   </div>
 {{ end }}

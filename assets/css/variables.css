@@ -1,0 +1,9 @@
+/* 折中：内容区 80rem 上限，两侧总留白 15% */
+:root {
+  --site-gutter: clamp(1.25rem, 3vw, 2rem);
+  --site-content-ratio: 85%;
+  --hextra-max-page-width: min(80rem, var(--site-content-ratio));
+  --hextra-max-content-width: min(76rem, var(--site-content-ratio));
+  --hextra-max-navbar-width: min(80rem, var(--site-content-ratio));
+  --hextra-max-footer-width: min(80rem, var(--site-content-ratio));
+}

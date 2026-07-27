@@ -1,0 +1,5 @@
+# 系列展示名与简介（key 为 taxonomy term 原名）
+"Redis 8.4 源码阅读":
+  label: Redis 源码
+  description: 按阅读顺序拆解 Redis 8.4 核心源码，从 SDS、事件循环到持久化与模块。
+  icon: images/series/redis.svg

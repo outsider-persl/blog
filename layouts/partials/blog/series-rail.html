@@ -1,0 +1,43 @@
+{{- $ctx := .context | default . -}}
+{{- $current := .currentPage | default $ctx -}}
+{{- $variant := .variant | default "sidebar" -}}
+{{- $terms := site.Taxonomies.series.ByCount -}}
+{{- if $terms -}}
+<aside class="series-panel series-panel--{{ $variant }}" aria-label="文章系列">
+  <span class="series-panel-label">// series</span>
+  <ul class="series-card-list">
+    {{- range $terms -}}
+      {{- $term := .Page -}}
+      {{- $meta := index hugo.Data.series $term.Title -}}
+      {{- $label := $meta.label | default $term.Title -}}
+      {{- $icon := $meta.icon | default "images/series/redis.svg" -}}
+      {{- $active := false -}}
+      {{- if eq $ctx.Kind "term" -}}
+        {{- if eq $ctx.Data.Singular "series" -}}
+          {{- if eq $ctx.Title $term.Title -}}
+            {{- $active = true -}}
+          {{- end -}}
+        {{- end -}}
+      {{- else if $current.Params.series -}}
+        {{- if in $current.Params.series $term.Title -}}
+          {{- $active = true -}}
+        {{- end -}}
+      {{- end -}}
+      <li class="series-card-item{{ if $active }} is-active{{ end }}">
+        <a class="series-card" href="{{ $term.RelPermalink }}" title="{{ $term.Title }}">
+          <span class="series-card-icon" aria-hidden="true">
+            <img src="{{ $icon | relURL }}" alt="" width="28" height="28" loading="lazy">
+          </span>
+          <span class="series-card-body">
+            <span class="series-card-title">{{ $label }}</span>
+            {{- with $meta.description -}}
+              <span class="series-card-desc">{{ . }}</span>
+            {{- end -}}
+          </span>
+          <span class="series-card-count">{{ .Count }} 篇</span>
+        </a>
+      </li>
+    {{- end -}}
+  </ul>
+</aside>
+{{- end -}}

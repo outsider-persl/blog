@@ -17,6 +17,7 @@ echo ""
 hugo mod tidy
 hugo server \
     --buildDrafts \
+    --buildFuture \
     --disableFastRender \
     --bind "$BIND" \
     --port "$PORT"

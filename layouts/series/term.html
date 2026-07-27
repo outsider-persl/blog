@@ -1,0 +1,20 @@
+{{ define "main" }}
+  {{- $meta := index hugo.Data.series .Title -}}
+  <div class="blog-shell hx:mx-auto hx:flex">
+    {{ partial "sidebar.html" (dict "context" . "disableSidebar" true "displayPlaceholder" false) }}
+    <article class="hx:w-full hx:break-words hx:flex hx:min-w-0 hx:justify-start hx:pb-8">
+      <main id="content" class="blog-list-page hx:w-full hx:min-w-0">
+        {{ partial "site/page-header.html" (dict "title" ($meta.label | default .Title) "label" "系列" "desc" ($meta.description | default (printf "共 %d 篇 · 按阅读顺序" (len .Pages)))) }}
+
+        <div class="blog-list-layout blog-list-layout--series">
+          <div class="blog-list-aside">
+            {{ partial "blog/series-rail.html" (dict "context" . "variant" "sidebar") }}
+          </div>
+          <div class="blog-list-posts series-page-main">
+            {{ partial "blog/series-article-list.html" (dict "Pages" .Pages "currentPage" nil) }}
+          </div>
+        </div>
+      </main>
+    </article>
+  </div>
+{{ end }}

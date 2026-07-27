@@ -1,0 +1,12 @@
+{{- /* 系列文章排序：优先 series_order，否则按发布日期 */ -}}
+{{- $pages := .Pages -}}
+{{- if $pages -}}
+  {{- with index (first 1 $pages) 0 -}}
+    {{- if isset .Params "series_order" -}}
+      {{- $pages = sort $pages "Params.series_order" "asc" -}}
+    {{- else -}}
+      {{- $pages = $pages.ByDate -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $pages -}}

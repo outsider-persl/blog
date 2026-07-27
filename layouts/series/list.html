@@ -1,0 +1,24 @@
+{{ define "main" }}
+  <div class="blog-shell hx:mx-auto hx:flex">
+    {{ partial "sidebar.html" (dict "context" . "disableSidebar" true "displayPlaceholder" false) }}
+    <article class="hx:w-full hx:break-words hx:flex hx:min-w-0 hx:justify-start hx:pb-10">
+      <main id="content" class="blog-list-page hx:w-full hx:min-w-0">
+        {{ partial "site/page-header.html" (dict "title" .Title "label" "浏览" "desc" "按系列阅读连载文章。") }}
+
+        <div class="series-cards">
+          {{- range .Data.Terms.ByCount -}}
+            {{- $term := .Page -}}
+            {{- $meta := index hugo.Data.series $term.Title -}}
+            <a class="series-index-card" href="{{ $term.RelPermalink }}">
+              <h3 class="series-index-card-title">{{ $meta.label | default $term.Title }}</h3>
+              {{- with $meta.description -}}
+                <p class="series-index-card-desc">{{ . }}</p>
+              {{- end -}}
+              <span class="series-index-card-count">{{ .Count }} 篇</span>
+            </a>
+          {{- end -}}
+        </div>
+      </main>
+    </article>
+  </div>
+{{ end }}

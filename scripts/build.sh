@@ -6,7 +6,7 @@ cd "$ROOT_DIR"
 
 echo "构建生产版本..."
 hugo mod tidy
-hugo --gc --minify
+hugo --gc --minify --buildFuture
 
 echo ""
 echo "构建完成，输出目录: public/"

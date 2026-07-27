@@ -1,9 +1,9 @@
 {{ define "main" }}
   {{- $readMore := (T "readMore") | default "Read more →" -}}
-  <div class="hx:mx-auto hx:flex hextra-max-page-width">
-    {{ partial "sidebar.html" (dict "context" . "disableSidebar" true "displayPlaceholder" true) }}
-    <article class="hx:w-full hx:break-words hx:flex hx:min-w-0 hx:justify-center hx:pb-8 hx:pr-[calc(env(safe-area-inset-right)-1.5rem)]">
-      <main id="content" class="blog-list-page site-page site-page--wide hx:w-full hx:min-w-0 hx:px-6 hx:md:px-12">
+  <div class="blog-shell hx:mx-auto hx:flex">
+    {{ partial "sidebar.html" (dict "context" . "disableSidebar" true "displayPlaceholder" false) }}
+    <article class="hx:w-full hx:break-words hx:flex hx:min-w-0 hx:justify-start hx:pb-8">
+      <main id="content" class="blog-list-page hx:w-full hx:min-w-0">
         {{ partial "blog/tag-filter.html" . }}
 
         {{- $pages := partial "utils/sort-pages" (dict "page" . "by" site.Params.blog.list.sortBy "order" site.Params.blog.list.sortOrder) -}}
@@ -11,6 +11,9 @@
         {{- $paginator := .Paginate $pages $pagerSize -}}
 
         <div class="blog-list-layout">
+          <div class="blog-list-aside">
+            {{ partial "blog/series-rail.html" (dict "context" . "variant" "sidebar") }}
+          </div>
           <div class="blog-list-posts">
             {{- range $paginator.Pages }}
               <div class="blog-list-item">
@@ -33,11 +36,12 @@
           </div>
 
           {{- if gt $paginator.TotalPages 1 -}}
+          <div class="blog-list-rail">
             {{ partial "components/blog-pager.html" $paginator }}
+          </div>
           {{- end -}}
         </div>
       </main>
     </article>
-    <div class="hx:max-xl:hidden hx:h-0 hx:w-64 hx:shrink-0"></div>
   </div>
 {{- end -}}
